@@ -33,6 +33,90 @@ def publication_date(paper):
 
 papers.sort(key=publication_date, reverse=True)
 
+THEME_SPECS = (
+    ('all', 'All themes', '全部主题'),
+    ('efficient', 'Annotation-Efficient', '标注高效'),
+    ('foundation', 'Foundation & Multimodal', '基础模型与多模态'),
+    ('federated', 'Generalizable & Federated', '跨域泛化与联邦'),
+    ('clinical', 'Clinical Analysis', '临床决策与分析'),
+)
+THEME_MAP = {
+    'efficient': {
+        'procns', 'yolocurvseg', 'scholar-11', 'scholar-7', 'scholar-6', 'scholar-35',
+        'scholar-27', 'fedlppa', 'fedicra', 'scholar-68', 'scholar-61', 'lumos',
+        'scholar-59', 'lfsynthseg', 'scholar-17', 'scholar-21', 'scholar-66',
+        'scholar-47', 'scholar-42', 'scholar-48', 'scholar-30', 'scholar-49',
+        'scholar-39', 'scholar-38', 'scholar-22', 'scholar-23',
+    },
+    'foundation': {
+        'eyegraph', 'mfmcm', 'focus', 'synlits', 'animerplus', 'mirage', 'animer',
+        'mefn', 'scholar-53', 'scholar-52', 'uni4eyeplus', 'prior', 'uni4eye',
+        'scholar-62', 'diff4mmlits', 'scholar-64', 'scholar-41', 'scholar-30',
+        'scholar-67', 'gamma', 'scholar-13', 'scholar-19', 'scholar-15',
+        'scholar-51', 'scholar-27',
+    },
+    'federated': {
+        'unioctsegplus', 'unioctseg', 'fedlppa', 'scholar-68', 'fedicra', 'scholar-2',
+        'lumos', 'scholar-65', 'scholar-33', 'scholar-14', 'scholar-4',
+    },
+    'clinical': {
+        'focus', 'scholar-57', 'mefn', 'scholar-31', 'scholar-20', 'bsdanet',
+        'scholar-25', 'sustech-sysu', 'scholar-11', 'eyegraph', 'synlits', 'gamma',
+        'scholar-8', 'scholar-69', 'scholar-34', 'scholar-55', 'scholar-43',
+        'scholar-37', 'scholar-44', 'scholar-64', 'scholar-67', 'scholar-38', 'scholar-4',
+    },
+}
+paper_ids = {paper['id'] for paper in papers}
+covered_ids = set().union(*THEME_MAP.values())
+if covered_ids != paper_ids:
+    missing = sorted(paper_ids - covered_ids)
+    extra = sorted(covered_ids - paper_ids)
+    raise ValueError(f'Theme coverage mismatch: missing={missing}, extra={extra}')
+if not all(len(ids & representatives) >= 4 for ids in THEME_MAP.values()):
+    raise ValueError('Every theme must include at least 4 representative publications')
+paper_themes = {
+    paper['id']: [key for key, _, _ in THEME_SPECS[1:] if paper['id'] in THEME_MAP[key]]
+    for paper in papers
+}
+
+CONFERENCE_VENUES = {
+    'IEEE ISBI', 'MLMI 2025 at MICCAI', 'CVPR', 'MICCAI', 'MLMI at MICCAI',
+    'IEEE EMBC', 'IEEE BIBM', 'IEEE ICSIP', 'ICCV', 'MIDL', 'OMIA at MICCAI',
+    'BenchCouncil FICC 2020',
+    'International Symposium on Image Computing and Digital Medicine (ISICDM)',
+    '17th IEEE International Conference on Communication Technology (ICCT)',
+}
+
+def bibtex_entry(paper):
+    authors = ' and '.join(part.strip(' *†') for part in paper['authors'].replace('，', ',').split(','))
+    words = [re.sub(r'[^a-z0-9]+', '', w) for w in paper['title'].lower().split(':')[0].split()]
+    words = [w for w in words if w and w not in {'a', 'an', 'the'}]
+    first_word = words[0] if words else 'paper'
+    key = f"lin{paper['year']}{re.sub(r'[^a-z0-9]+', '', paper['id'])[:14]}"
+    if paper['id'].startswith('scholar-'):
+        key = f"lin{paper['year']}{first_word}{paper['id'].removeprefix('scholar-')}"
+    url = paper['url']
+    doi = url.removeprefix('https://doi.org/') if url.startswith('https://doi.org/') else ''
+    fields = [('author', authors), ('title', f"{{{paper['title']}}}")]
+    if paper['status'] == 'preprint':
+        entry_type = 'misc'
+        if m := re.search(r'arXiv:(\d{4}\.\d+)', paper['venue']):
+            fields.extend([('eprint', m[1]), ('archivePrefix', 'arXiv'), ('primaryClass', 'cs.CV')])
+        else:
+            fields.append(('howpublished', paper['venue']))
+    elif paper['venue'] in CONFERENCE_VENUES:
+        entry_type = 'inproceedings'
+        fields.append(('booktitle', paper['venue']))
+    else:
+        entry_type = 'article'
+        fields.append(('journal', paper['venue']))
+    fields.append(('year', str(paper['year'])))
+    if doi:
+        fields.append(('doi', doi))
+    fields.append(('url', url))
+    body = ',\n'.join(f'  {name} = {{{val}}}' for name, val in fields)
+    return f'@{entry_type}{{{key},\n{body}\n}}'
+
 def visitor_links():
     config = p.get('visitors')
     if args.preview or config is None:
@@ -153,8 +237,7 @@ def header(language,page='home'):
         '林立的学术主页：AI for Science、Agentic AI 与 AI for Healthcare；医学影像分析、数据与标注高效学习、泛化与联邦学习。',
     )
     sharing = '\n' + sharing_metadata(language, canonical, description) if page == 'home' else ''
-    style_version = {'home': '?v=scholar-timestamp', 'cv': '?v=cv-resources'}.get(page, '')
-    script_version = 'scholar-timestamp' if page == 'home' else 'scholar-refresh'
+    asset_ver = '20261202'
     return f'''<!doctype html>
 <html lang="{language}">
 <head>
@@ -166,10 +249,10 @@ def header(language,page='home'):
 <link rel="canonical" href="{e(canonical)}">
 {alternate}
 <title>{ttl}</title>{sharing}
-<link rel="stylesheet" href="assets/style.css{style_version}">
-<link rel="stylesheet" href="assets/publication-design.css">
+<link rel="stylesheet" href="assets/style.css?v={asset_ver}">
+<link rel="stylesheet" href="assets/publication-design.css?v={asset_ver}">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-<script src="assets/site.js?v={script_version}" defer></script>
+<script src="assets/site.js?v={asset_ver}" defer></script>
 </head>
 <body id="Home"{' class="cv-document"' if page=='cv' else ''}>
 <a class="skip" href="#main">{L('Skip to content','跳到正文')}</a>
@@ -209,6 +292,11 @@ def footer(zh, track_visit=False):
 <div class="dialog-bar"><h2 id="fig-title"></h2><button type="button" data-close autofocus>{L('Close','关闭')} <span aria-hidden="true">×</span></button></div>
 <div class="fig-scroll"><img alt=""></div>
 <div class="dialog-meta"><p data-fig-desc></p><a data-fig-source href="{e(p['scholar'])}">{L('Open figure source','打开原图出处')} ↗</a></div>
+</dialog>
+<dialog class="bibtex-dialog" id="bibtex-dialog" aria-labelledby="bibtex-title">
+<div class="dialog-bar"><h2 id="bibtex-title">{L('BibTeX Citation','BibTeX 引用')}</h2><button type="button" data-close autofocus>{L('Close','关闭')} <span aria-hidden="true">×</span></button></div>
+<div class="bibtex-body"><pre data-bibtex-code></pre></div>
+<div class="dialog-meta bibtex-actions"><button type="button" class="bibtex-btn primary" data-bibtex-copy data-copied-label="{L('Copied ✓','已复制 ✓')}">{L('Copy BibTeX','复制 BibTeX')}</button><button type="button" class="bibtex-btn" data-bibtex-download>{L('Download .bib','下载 .bib')}</button></div>
 </dialog></body></html>'''
 
 def paper_figure(figure, zh):
@@ -281,13 +369,15 @@ def row(paper,zh,selected=None):
     award=paper.get(L('award','awardZh'))
     award_tag=f'<span class="status">{e(award)}</span>' if award else ''
     selection = '' if selected is None else (' data-representative' if selected else ' hidden')
-    return f'''<article class="pub-row{" with-figure" if f else ""}" id="{paper['id']}" data-year="{paper['year']}" data-status="{status}"{source_title}{selection}>
+    themes = ' '.join(paper_themes[paper['id']])
+    cite_btn = f'<button type="button" class="pub-link pub-cite" data-cite="{paper["id"]}" hidden>BibTeX</button>'
+    return f'''<article class="pub-row{" with-figure" if f else ""}" id="{paper['id']}" data-year="{paper['year']}" data-status="{status}" data-themes="{themes}"{source_title}{selection}>
 {figure}<div class="pub-text">
 <p class="pub-keywords">{e(keywords)}</p>
 <h3>{a(paper['url'],title)}</h3>
 <p class="pub-authors">{author_line(paper,zh)}{author_credit(paper,zh)}</p>
 {f'<p class="pub-desc">{e(dv)}</p>' if dv else ''}
-<div class="pub-meta"><span class="pub-venue">{venue}{yr}{venue_metric(paper['venue'])}</span>{tag}{award_tag}{a(paper['url'],label,'pub-link')}{reading}</div>
+<div class="pub-meta"><span class="pub-venue">{venue}{yr}{venue_metric(paper['venue'])}</span>{tag}{award_tag}{a(paper['url'],label,'pub-link')}{reading}{cite_btn}</div>
 </div></article>'''
 
 def rows(records,zh,selection=None):
@@ -351,6 +441,10 @@ def home(language):
     L=lambda x,y:y if zh else x
     _, _, idx, cv_url = LANGUAGES[language]
     institution=catl_zh if zh else catl
+    theme_buttons = ''.join(
+        f'<button type="button" data-theme-mode="{key}" aria-pressed="{"true" if key == "all" else "false"}">{L(en_lbl, zh_lbl)}</button>'
+        for key, en_lbl, zh_lbl in THEME_SPECS
+    )
     return header(language)+f'''<main id="main">
 {homepage.intro(zh,p,cv_url)}
 {homepage.biography(zh,thesis,p,stats(zh))}
@@ -365,6 +459,7 @@ def home(language):
 </div>
 {a(idx+'#filters',L('Search publications','检索论文'),'publication-search')}
 </div></div>
+<div class="publication-themes" data-publication-themes role="group" aria-label="{L('Research theme filter','研究主题筛选')}" hidden>{theme_buttons}</div>
 {rows(papers,zh,representatives)}</section>
 {homepage.peer_review(zh,review_venues,venue_metric,venue_metrics)}
 </main>{homepage.wechat_dialog(zh,p)}{footer(zh)}'''
@@ -385,9 +480,11 @@ def archive(language):
 </main>{footer(zh, track_visit=True)}'''
 
 def cv(language):
-    return academic_cv.render(language != 'en', p, papers, load('patents'), thesis,
+    return academic_cv.render(language != 'en', p, s, papers, load('patents'),
+                              review_venues, venue_metrics, thesis,
                               header(language, 'cv'), footer, a, e,
-                              author_line, author_credit, venue_metric, LANGUAGES[language][2])
+                              author_line, author_credit, venue_metric,
+                              homepage.service_dl, LANGUAGES[language][2])
 
 if __name__=='__main__':
     for language, (_, *pages) in LANGUAGES.items():
@@ -396,6 +493,8 @@ if __name__=='__main__':
             if language == 'zh-Hant':
                 html = localize(html)
             (SITE/name).write_text(html+'\n',encoding='utf8')
+    bibtex_map = {paper['id']: bibtex_entry(paper) for paper in papers}
+    (SITE/'assets/bibtex.json').write_text(json.dumps(bibtex_map, indent=2, ensure_ascii=False)+'\n', encoding='utf8')
     published_scholar = {**s, 'scheduledFor': scholar_stamp}
     (SITE/'scholar.json').write_text(json.dumps(published_scholar,indent=2,ensure_ascii=False)+'\n',encoding='utf8')
     visitor_output = SITE/'visitor-stats.json'

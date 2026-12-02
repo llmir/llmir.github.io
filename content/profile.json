@@ -15,6 +15,12 @@
   "github": "https://github.com/llmir",
   "orcid": "https://orcid.org/0000-0002-9789-0825",
   "cv": null,
+  "cvDownloads": {
+    "resumeEn": "assets/cv/Li_Lin_Resume_EN.pdf",
+    "resumeZh": "assets/cv/Li_Lin_Resume_ZH.pdf",
+    "fullEn": "assets/cv/Li_Lin_Academic_CV_EN.pdf",
+    "fullZh": "assets/cv/Li_Lin_Academic_CV_ZH.pdf"
+  },
   "visitors": {
     "key": "sqosjFC6fhNSJBmTd4Hr9Tb71WAA5g0EYzSdVUhrRC8",
     "statsId": "1c9hi"

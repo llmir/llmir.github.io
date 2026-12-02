@@ -1,8 +1,8 @@
 {
-  "asOf": "2026-11-18",
+  "asOf": "2026-12-02",
   "profileId": "QhpRmFQAAAAJ",
-  "citations": 1612,
-  "hIndex": 21,
+  "citations": 1640,
+  "hIndex": 22,
   "i10Index": 33,
   "yearly": [
     [
@@ -23,14 +23,15 @@
     ],
     [
       2025,
-      497
+      496
     ],
     [
       2026,
-      482
+      508
     ]
   ],
   "partialYear": 2026,
   "indexedRecords": 70,
-  "source": "serpapi"
+  "source": "serpapi",
+  "collectedAt": "2026-12-02T08:56:22+08:00"
 }

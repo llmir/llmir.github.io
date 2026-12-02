@@ -1,21 +1,30 @@
 (() => {
   const publicationView = document.querySelector('[data-publication-view]');
+  const themeBar = document.querySelector('[data-publication-themes]');
   if (publicationView) {
     const buttons = [...publicationView.querySelectorAll('[data-publication-mode]')];
+    const themeButtons = themeBar ? [...themeBar.querySelectorAll('[data-theme-mode]')] : [];
     const groups = [...document.querySelectorAll('.publications .pub-group')];
     let showAll = new URLSearchParams(location.search).get('pubs') === 'all';
+    let activeTheme = 'all';
 
     function updatePublications() {
       for (const group of groups) {
         let visible = false;
         for (const row of group.querySelectorAll('.pub-row')) {
-          row.hidden = !showAll && !row.hasAttribute('data-representative');
+          const modeMatch = showAll || row.hasAttribute('data-representative');
+          const themes = (row.dataset.themes || '').split(/\s+/);
+          const themeMatch = activeTheme === 'all' || themes.includes(activeTheme);
+          row.hidden = !(modeMatch && themeMatch);
           visible ||= !row.hidden;
         }
         group.hidden = !visible;
       }
       for (const button of buttons) {
         button.setAttribute('aria-pressed', String((button.dataset.publicationMode === 'all') === showAll));
+      }
+      for (const button of themeButtons) {
+        button.setAttribute('aria-pressed', String(button.dataset.themeMode === activeTheme));
       }
       if (location.protocol === 'file:') return;
       const url = new URL(location.href);
@@ -29,10 +38,14 @@
 
     function revealLinkedPublication() {
       const paper = document.getElementById(location.hash.slice(1));
-      const reveal = paper?.matches('.publications .pub-row:not([data-representative])') && !showAll;
-      if (reveal) showAll = true;
-      updatePublications();
-      if (reveal) paper.scrollIntoView({ behavior: 'instant' });
+      if (paper?.matches('.publications .pub-row')) {
+        if (!paper.hasAttribute('data-representative') && !showAll) showAll = true;
+        if (activeTheme !== 'all' && !(paper.dataset.themes || '').split(/\s+/).includes(activeTheme)) activeTheme = 'all';
+        updatePublications();
+        paper.scrollIntoView({ behavior: 'instant' });
+      } else {
+        updatePublications();
+      }
     }
 
     for (const button of buttons) {
@@ -41,7 +54,14 @@
         updatePublications();
       });
     }
+    for (const button of themeButtons) {
+      button.addEventListener('click', () => {
+        activeTheme = button.dataset.themeMode;
+        updatePublications();
+      });
+    }
     publicationView.hidden = false;
+    if (themeBar) themeBar.hidden = false;
     window.addEventListener('hashchange', revealLinkedPublication);
     revealLinkedPublication();
   }
@@ -209,14 +229,95 @@
         return bar;
       });
       fields.forEach((field, index) => { field.textContent = format.format(values[index]); });
-      chart.replaceChildren(...bars);
-      chart.setAttribute('aria-label', entries.map(([year, count]) => `${year}: ${count}`).join(', '));
+      if (chart) {
+        chart.replaceChildren(...bars);
+        chart.setAttribute('aria-label', entries.map(([year, count]) => `${year}: ${count}`).join(', '));
+      }
       if (scheduleStamp) {
         scheduleStamp.dateTime = scheduledFor;
         scheduleStamp.textContent = scheduledFor.slice(0, 16).replace('T', ' ');
       }
       latest = collected;
     });
+  }
+  const bibtexDialog = document.querySelector('#bibtex-dialog');
+  const citeButtons = [...document.querySelectorAll('[data-cite]')];
+  if (bibtexDialog?.showModal && citeButtons.length) {
+    const codeBox = bibtexDialog.querySelector('[data-bibtex-code]');
+    const copyBtn = bibtexDialog.querySelector('[data-bibtex-copy]');
+    const downloadBtn = bibtexDialog.querySelector('[data-bibtex-download]');
+    const defaultCopyLabel = copyBtn.textContent;
+    let cache = null;
+    let activeId = '';
+    let opener = null;
+    const loadBibtex = async () => {
+      if (cache) return cache;
+      const res = await fetch('assets/bibtex.json', { cache: 'no-store' });
+      if (res.ok) cache = await res.json();
+      return cache || {};
+    };
+    for (const btn of citeButtons) {
+      btn.hidden = false;
+      btn.addEventListener('click', async () => {
+        opener = btn;
+        activeId = btn.dataset.cite;
+        copyBtn.textContent = defaultCopyLabel;
+        const data = await loadBibtex();
+        codeBox.textContent = data[activeId] || '';
+        bibtexDialog.showModal();
+      });
+    }
+    copyBtn.addEventListener('click', async () => {
+      const text = codeBox.textContent;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(codeBox);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand('copy');
+        sel.removeAllRanges();
+      }
+      copyBtn.textContent = copyBtn.dataset.copiedLabel || 'Copied';
+      window.setTimeout(() => { copyBtn.textContent = defaultCopyLabel; }, 1800);
+    });
+    downloadBtn.addEventListener('click', () => {
+      const text = codeBox.textContent;
+      if (!text) return;
+      const blob = new Blob([text + '\n'], { type: 'application/x-bibtex;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${activeId || 'citation'}.bib`;
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+    bibtexDialog.querySelector('[data-close]').addEventListener('click', () => bibtexDialog.close());
+    bibtexDialog.addEventListener('click', e => {
+      if (e.target !== bibtexDialog) return;
+      const b = bibtexDialog.getBoundingClientRect();
+      if (e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom) bibtexDialog.close();
+    });
+    bibtexDialog.addEventListener('close', () => opener?.focus({ preventScroll: true }));
+  }
+  const cvNavLinks = [...document.querySelectorAll('.cv-nav a[href^="#"]')];
+  if (cvNavLinks.length && 'IntersectionObserver' in window) {
+    const byId = new Map(cvNavLinks.map(link => [link.getAttribute('href').slice(1), link]));
+    const setCurrent = id => {
+      for (const link of cvNavLinks) link.classList.toggle('is-active', link.getAttribute('href') === `#${id}`);
+    };
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (visible.length) setCurrent(visible[0].target.getAttribute('aria-labelledby'));
+    }, { rootMargin: '-88px 0px -60% 0px', threshold: 0 });
+    for (const id of byId.keys()) {
+      const sec = document.querySelector(`section[aria-labelledby="${id}"]`);
+      if (sec) observer.observe(sec);
+    }
+    setCurrent(cvNavLinks[0].getAttribute('href').slice(1));
   }
   const printCv = document.querySelector('[data-print-cv]');
   if (printCv) {

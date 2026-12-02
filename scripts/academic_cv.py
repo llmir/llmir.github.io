@@ -3,7 +3,7 @@
 from itertools import groupby
 
 
-def render(zh, profile, papers, patents, thesis, header, footer, a, e, author_line, author_credit, venue_metric, idx):
+def render(zh, profile, scholar, papers, patents, review_venues, venue_metrics, thesis, header, footer, a, e, author_line, author_credit, venue_metric, service_dl, idx):
     L = lambda en, cn: cn if zh else en
     by_id = {paper['id']: paper for paper in papers}
 
@@ -296,14 +296,62 @@ def render(zh, profile, papers, patents, thesis, header, footer, a, e, author_li
         bibliography.append(
             f'<details class="cv-bib"><summary><time>{published_year}</time><span>{len(rows)} {L("publications","篇")}</span></summary><ol>{citations(rows)}</ol></details>'
         )
+    grants_count = sum(1 for row in patents if row['kind'] == 'grant')
+    pub_count = sum(1 for row in papers if row['status'] == 'published')
+    collected = scholar.get('collectedAt') or scholar['asOf']
+    metrics_strip = f'''<dl class="cv-metrics" data-scholar-profile="{e(scholar['profileId'])}" data-scholar-collected-at="{e(collected)}">
+<div><dt>{L('Google Scholar Citations', 'Google Scholar 总引')}</dt><dd><strong data-scholar-value="citations">{scholar['citations']:,}</strong></dd></div>
+<div><dt>{L('h-index', 'h 指数')}</dt><dd><strong data-scholar-value="hIndex">{scholar['hIndex']}</strong></dd></div>
+<div><dt>{L('Peer-Reviewed Papers', '同行评审论文')}</dt><dd><strong>{pub_count}+</strong></dd></div>
+<div><dt>{L('Granted Patents', '授权发明专利')}</dt><dd><strong>{grants_count}</strong></dd></div>
+</dl>'''
+
+    dl_svg = '<svg class="dl-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>'
+    dl = profile.get('cvDownloads', {})
+
+    def dl_link(key, filename, label, primary=False):
+        url = dl.get(key)
+        if not url:
+            return ''
+        cls = 'cv-dl-btn primary' if primary else 'cv-dl-btn'
+        return f'<a class="{cls}" href="{e(url)}" download="{e(filename)}">{dl_svg}<span>{e(label)}</span></a>'
+
+    def dl_pair(en_key, en_file, zh_key, zh_file, en_lbl, zh_lbl):
+        if zh:
+            return dl_link(zh_key, zh_file, zh_lbl, True) + dl_link(en_key, en_file, en_lbl, False)
+        return dl_link(en_key, en_file, en_lbl, True) + dl_link(zh_key, zh_file, zh_lbl, False)
+
+    resume_links = dl_pair(
+        'resumeEn', 'Li_Lin_Resume_EN.pdf',
+        'resumeZh', '林立_个人简历_中文.pdf',
+        L('English PDF', '英文 PDF'), L('中文 PDF', '中文 PDF'),
+    )
+    full_links = dl_pair(
+        'fullEn', 'Li_Lin_Academic_CV_EN.pdf',
+        'fullZh', '林立_完整学术CV_中文.pdf',
+        L('English PDF', '英文 PDF'), L('中文 PDF', '中文 PDF'),
+    )
+    downloads_bar = f'''<div class="cv-downloads" aria-label="{L('Download PDF versions', '下载 PDF 简历')}">
+<div class="cv-dl-group"><span class="cv-dl-label">{L('2-Page Resume', '两页精炼简历')}</span><div class="cv-dl-actions">{resume_links}</div></div>
+<div class="cv-dl-group"><span class="cv-dl-label">{L('Full Academic CV (4-Page)', '完整学术 CV（4 页）')}</span><div class="cv-dl-actions">{full_links}</div></div>
+</div>'''
+
+    sidebar_downloads = f'''<div class="cv-sidebar-downloads" aria-label="{L('Quick PDF download', 'PDF 快速下载')}">
+<p class="cv-sidebar-title">{L('Download PDF', '下载 PDF 版本')}</p>
+<div class="cv-sidebar-group"><span>{L('2-Page Resume', '两页简历')}</span><div>{resume_links}</div></div>
+<div class="cv-sidebar-group"><span>{L('Full CV', '完整学术 CV')}</span><div>{full_links}</div></div>
+</div>'''
+
     nav = (
         ('experience', L('Research Experience', '研究经历')), ('education', L('Education', '教育背景')),
         ('bibliography', L('Publications', '学术论文')), ('patents', L('Patents', '专利')),
-        ('resources', L('Open Research', '开放成果')), ('honors', L('Recognition', '学术荣誉')),
+        ('resources', L('Open Research', '开放成果')), ('service', L('Academic Service', '学术服务')),
+        ('honors', L('Recognition', '学术荣誉')),
     )
     sections = {key: title for key, title in nav}
     local_nav = ''.join(a('#'+key, title) for key, title in nav)
     full_index = a(idx, L('Search all publications →', '搜索全部论文 →'))
+    service_body = service_dl(review_venues, venue_metric, venue_metrics, zh)
     return header + f'''<main id="main" class="academic-cv">
 <section class="cv-masthead" aria-labelledby="cv-name"><div class="container">
 <div class="cv-identity">
@@ -314,11 +362,11 @@ def render(zh, profile, papers, patents, thesis, header, footer, a, e, author_li
 {a(profile["scholar"],"Google Scholar")}{a(profile["github"],"GitHub")}{a(profile["orcid"],"ORCID")}
 {a("mailto:"+profile["primaryEmail"],L("Email","邮箱"),"cv-index-link")}
 {a("mailto:"+profile["primaryEmail"],profile["primaryEmail"],"cv-print-link")}
-<button class="cv-print" type="button" data-print-cv hidden>{L("Print / Save PDF","打印 / 保存 PDF")}</button>
+<button class="cv-print" type="button" data-print-cv hidden>{L("Print Page","打印本页")}</button>
 </div>
-</div></div></section>
+</div>{metrics_strip}{downloads_bar}</div></section>
 <div class="container cv-layout">
-<aside class="cv-sidebar"><nav class="cv-nav" aria-label="{L('CV sections','简历目录')}">{local_nav}</nav></aside>
+<aside class="cv-sidebar"><nav class="cv-nav" aria-label="{L('CV sections','简历目录')}">{local_nav}</nav>{sidebar_downloads}</aside>
 <div class="cv-content">
 <section class="cv-section" aria-labelledby="experience"><h2 id="experience">{sections['experience']}</h2>{current}{doctoral}{early}</section>
 <section class="cv-section" aria-labelledby="education"><h2 id="education">{sections['education']}</h2>{schools}</section>
@@ -326,5 +374,6 @@ def render(zh, profile, papers, patents, thesis, header, footer, a, e, author_li
 {''.join(bibliography)}</section>
 <section class="cv-section" aria-labelledby="patents"><h2 id="patents">{sections['patents']}</h2>{''.join(patent_list)}</section>
 <section class="cv-section" aria-labelledby="resources"><h2 id="resources">{sections['resources']}</h2>{resources_html}</section>
+<section class="cv-section" aria-labelledby="service"><h2 id="service">{sections['service']}</h2>{service_body}</section>
 <section class="cv-section" aria-labelledby="honors"><h2 id="honors">{sections['honors']}</h2><ul class="cv-list">{award_html}</ul></section>
 </div></div></main>{footer(zh, track_visit=True)}'''

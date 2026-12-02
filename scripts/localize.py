@@ -14,11 +14,13 @@ LANGUAGES = {
 
 converter = OpenCC("s2hk.json")
 translated_attributes = re.compile(
-    r'\b(alt|aria-label|title|placeholder|data-caption|data-desc|data-template|content)="([^"]*)"'
+    r'\b(alt|aria-label|title|placeholder|data-caption|data-desc|data-template|data-copied-label|content)="([^"]*)"'
 )
 wording = {
     "搜索": "搜尋",
     "學術簡歷": "學術履歷",
+    "精煉簡歷": "精煉履歷",
+    "兩頁簡歷": "兩頁履歷",
     "跳到正文": "跳至正文",
     "郵件聯繫我": "電郵聯絡我",
     "給我發郵件": "電郵聯絡我",
