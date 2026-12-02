@@ -1,30 +1,21 @@
 (() => {
   const publicationView = document.querySelector('[data-publication-view]');
-  const themeBar = document.querySelector('[data-publication-themes]');
   if (publicationView) {
     const buttons = [...publicationView.querySelectorAll('[data-publication-mode]')];
-    const themeButtons = themeBar ? [...themeBar.querySelectorAll('[data-theme-mode]')] : [];
     const groups = [...document.querySelectorAll('.publications .pub-group')];
     let showAll = new URLSearchParams(location.search).get('pubs') === 'all';
-    let activeTheme = 'all';
 
     function updatePublications() {
       for (const group of groups) {
         let visible = false;
         for (const row of group.querySelectorAll('.pub-row')) {
-          const modeMatch = showAll || row.hasAttribute('data-representative');
-          const themes = (row.dataset.themes || '').split(/\s+/);
-          const themeMatch = activeTheme === 'all' || themes.includes(activeTheme);
-          row.hidden = !(modeMatch && themeMatch);
+          row.hidden = !showAll && !row.hasAttribute('data-representative');
           visible ||= !row.hidden;
         }
         group.hidden = !visible;
       }
       for (const button of buttons) {
         button.setAttribute('aria-pressed', String((button.dataset.publicationMode === 'all') === showAll));
-      }
-      for (const button of themeButtons) {
-        button.setAttribute('aria-pressed', String(button.dataset.themeMode === activeTheme));
       }
       if (location.protocol === 'file:') return;
       const url = new URL(location.href);
@@ -38,14 +29,10 @@
 
     function revealLinkedPublication() {
       const paper = document.getElementById(location.hash.slice(1));
-      if (paper?.matches('.publications .pub-row')) {
-        if (!paper.hasAttribute('data-representative') && !showAll) showAll = true;
-        if (activeTheme !== 'all' && !(paper.dataset.themes || '').split(/\s+/).includes(activeTheme)) activeTheme = 'all';
-        updatePublications();
-        paper.scrollIntoView({ behavior: 'instant' });
-      } else {
-        updatePublications();
-      }
+      const reveal = paper?.matches('.publications .pub-row:not([data-representative])') && !showAll;
+      if (reveal) showAll = true;
+      updatePublications();
+      if (reveal) paper.scrollIntoView({ behavior: 'instant' });
     }
 
     for (const button of buttons) {
@@ -54,14 +41,7 @@
         updatePublications();
       });
     }
-    for (const button of themeButtons) {
-      button.addEventListener('click', () => {
-        activeTheme = button.dataset.themeMode;
-        updatePublications();
-      });
-    }
     publicationView.hidden = false;
-    if (themeBar) themeBar.hidden = false;
     window.addEventListener('hashchange', revealLinkedPublication);
     revealLinkedPublication();
   }

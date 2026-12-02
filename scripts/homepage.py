@@ -289,32 +289,22 @@ def experience(zh, cv_url):
     L = lambda en, cn: cn if zh else en
     items = (
         (('catl.svg', 'experience-catl', 190, 20), L('CATL Hong Kong Research Institute (HKRI)', '宁德时代香港研究院（HKRI）'),
-         '', ((L('Senior AI Engineer', '高级 AI 工程师'), L('Nov 2025 – Present', '2025.11 至今')),),
-         L('Agentic AI, recursive self-improvement (RSI), AutoResearch & battery AI.',
-           '聚焦智能体自我改进（RSI）、多智能体自主科研与电池多模态表征。')),
+         '', ((L('Senior AI Engineer', '高级 AI 工程师'), L('Nov 2025 – Present', '2025.11 至今')),)),
         (('hku-crest.svg', '', 40, 40), L('The University of Hong Kong', '香港大学'),
          'OMEGA Lab',
-         ((L('PhD in Electrical and Electronic Engineering', '电子与电气工程博士'), L('Sep 2021 – Sep 2025', '2021.09–2025.09')),),
-         L('Annotation-efficient medical imaging, foundation models & personalized federated learning.',
-           '研究标注高效医学影像学习、多模态基础模型与个性化联邦学习。')),
+         ((L('PhD in Electrical and Electronic Engineering', '电子与电气工程博士'), L('Sep 2021 – Sep 2025', '2021.09–2025.09')),)),
         (('sustech.png?v=transparent', 'experience-sustech', 413, 297), L('Southern University of Science and Technology', '南方科技大学'),
          'MedICAL Lab', (
              (L('Joint PhD training with HKU', '博士联合培养（香港大学）'), L('Sep 2021 – Sep 2025', '2021.09–2025.09')),
              (L('Visiting Student and Research Assistant', '访问学生及研究助理'), L('Jul 2019 – Aug 2021', '2019.07–2021.08')),
-         ),
-         L('Weak/semi-supervised segmentation, domain generalization & SUSTech–SYSU benchmark.',
-           '开展弱/半监督分割、跨域泛化与 SUSTech–SYSU 数据基准建设。')),
+         )),
         (('sysu.png', '', 229, 229), L('Sun Yat-sen University', '中山大学'),
-         '', ((L('MS in Information and Communication Engineering', '信息与通信工程硕士'), L('Sep 2018 – Jun 2021', '2018.09–2021.06')),),
-         L('Medical image enhancement & retinal lesion detection (Outstanding Thesis nomination).',
-           '研究眼底影像增强与病灶检测，获校级优秀毕业论文提名（前 5%）。')),
+         '', ((L('MS in Information and Communication Engineering', '信息与通信工程硕士'), L('Sep 2018 – Jun 2021', '2018.09–2021.06')),)),
         (('scnu.png', '', 220, 241), L('South China Normal University', '华南师范大学'),
-         '', ((L('BEng in Communication Engineering', '通信工程学士'), L('Sep 2014 – Jun 2018', '2014.09–2018.06')),),
-         L('Signal processing & biomedical engineering fundamentals (GPA top 1%, Outstanding Thesis).',
-           '夯实信号处理与生物医学工程基础（GPA 前 1%，校优秀毕业论文）。')),
+         '', ((L('BEng in Communication Engineering', '通信工程学士'), L('Sep 2014 – Jun 2018', '2014.09–2018.06')),)),
     )
 
-    def entry(logo, org, lab, appointments, focus):
+    def entry(logo, org, lab, appointments):
         file, css, width, height = logo
         mark_class = f'experience-mark {css}'.rstrip()
         mark = (f'<span class="{mark_class}" aria-hidden="true">'
@@ -325,8 +315,7 @@ def experience(zh, cv_url):
             f'<span class="experience-date">{escape(date)}</span></div>'
             for role, date in appointments
         )
-        focus_html = f'<p class="experience-focus">{escape(focus)}</p>' if focus else ''
-        body = f'<div class="experience-main"><h3>{escape(org)}</h3>{affiliation}{details}{focus_html}</div>'
+        body = f'<div class="experience-main"><h3>{escape(org)}</h3>{affiliation}{details}</div>'
         return f'<li>{mark}<div class="experience-content">{body}</div></li>'
 
     return f'''<section class="container section experience-section" aria-labelledby="Experience">

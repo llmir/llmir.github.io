@@ -93,7 +93,6 @@ h2,.section-title h1{font-size:1.75rem;font-weight:700;line-height:1.6;letter-sp
 .experience-lab{color:#466788;font-size:.78rem}
 .experience-detail{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:1px 12px}
 .experience-date{font-size:.77rem;font-weight:650;color:#53647c;font-variant-numeric:tabular-nums;white-space:nowrap}
-.experience-focus{margin-top:4px;font-size:.78rem;line-height:1.45;color:var(--muted)}
 .experience-content{min-width:0}
 .pub-group{padding-top:10px}
 .service-list{margin:5px 0 0;font-size:.88rem}

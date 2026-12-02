@@ -79,38 +79,5 @@
 .view-count { font-size: .68rem; font-weight: 600; }
 .publication-search { white-space: nowrap; font-size: .79rem; font-weight: 590; }
 .publication-search::after { content: ' ↗'; }
-.publication-themes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 10px 0 4px;
-  padding: 3px;
-  width: fit-content;
-  max-width: 100%;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  background: #fcfdff;
-}
-.publication-themes button {
-  padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--text);
-  font-size: .76rem;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background-color .15s ease, color .15s ease, border-color .15s ease;
-}
-.publication-themes button:hover,
-.publication-themes button[aria-pressed="true"] {
-  background: var(--soft);
-}
-.publication-themes button[aria-pressed="true"] {
-  border-color: var(--line);
-  color: var(--blue);
-  font-weight: 680;
-}
-.pub-row :focus-visible, .publication-view :focus-visible, .publication-themes :focus-visible { outline-color: var(--blue); }
-@media print { .publication-view, .publication-themes, .pub-cite { display: none; } }
+.pub-row :focus-visible, .publication-view :focus-visible { outline-color: var(--blue); }
+@media print { .publication-view, .pub-cite { display: none; } }

@@ -33,52 +33,6 @@ def publication_date(paper):
 
 papers.sort(key=publication_date, reverse=True)
 
-THEME_SPECS = (
-    ('all', 'All themes', '全部主题'),
-    ('efficient', 'Annotation-Efficient', '标注高效'),
-    ('foundation', 'Foundation & Multimodal', '基础模型与多模态'),
-    ('federated', 'Generalizable & Federated', '跨域泛化与联邦'),
-    ('clinical', 'Clinical Analysis', '临床决策与分析'),
-)
-THEME_MAP = {
-    'efficient': {
-        'procns', 'yolocurvseg', 'scholar-11', 'scholar-7', 'scholar-6', 'scholar-35',
-        'scholar-27', 'fedlppa', 'fedicra', 'scholar-68', 'scholar-61', 'lumos',
-        'scholar-59', 'lfsynthseg', 'scholar-17', 'scholar-21', 'scholar-66',
-        'scholar-47', 'scholar-42', 'scholar-48', 'scholar-30', 'scholar-49',
-        'scholar-39', 'scholar-38', 'scholar-22', 'scholar-23',
-    },
-    'foundation': {
-        'eyegraph', 'mfmcm', 'focus', 'synlits', 'animerplus', 'mirage', 'animer',
-        'mefn', 'scholar-53', 'scholar-52', 'uni4eyeplus', 'prior', 'uni4eye',
-        'scholar-62', 'diff4mmlits', 'scholar-64', 'scholar-41', 'scholar-30',
-        'scholar-67', 'gamma', 'scholar-13', 'scholar-19', 'scholar-15',
-        'scholar-51', 'scholar-27',
-    },
-    'federated': {
-        'unioctsegplus', 'unioctseg', 'fedlppa', 'scholar-68', 'fedicra', 'scholar-2',
-        'lumos', 'scholar-65', 'scholar-33', 'scholar-14', 'scholar-4',
-    },
-    'clinical': {
-        'focus', 'scholar-57', 'mefn', 'scholar-31', 'scholar-20', 'bsdanet',
-        'scholar-25', 'sustech-sysu', 'scholar-11', 'eyegraph', 'synlits', 'gamma',
-        'scholar-8', 'scholar-69', 'scholar-34', 'scholar-55', 'scholar-43',
-        'scholar-37', 'scholar-44', 'scholar-64', 'scholar-67', 'scholar-38', 'scholar-4',
-    },
-}
-paper_ids = {paper['id'] for paper in papers}
-covered_ids = set().union(*THEME_MAP.values())
-if covered_ids != paper_ids:
-    missing = sorted(paper_ids - covered_ids)
-    extra = sorted(covered_ids - paper_ids)
-    raise ValueError(f'Theme coverage mismatch: missing={missing}, extra={extra}')
-if not all(len(ids & representatives) >= 4 for ids in THEME_MAP.values()):
-    raise ValueError('Every theme must include at least 4 representative publications')
-paper_themes = {
-    paper['id']: [key for key, _, _ in THEME_SPECS[1:] if paper['id'] in THEME_MAP[key]]
-    for paper in papers
-}
-
 CONFERENCE_VENUES = {
     'IEEE ISBI', 'MLMI 2025 at MICCAI', 'CVPR', 'MICCAI', 'MLMI at MICCAI',
     'IEEE EMBC', 'IEEE BIBM', 'IEEE ICSIP', 'ICCV', 'MIDL', 'OMIA at MICCAI',
@@ -237,7 +191,7 @@ def header(language,page='home'):
         '林立的学术主页：AI for Science、Agentic AI 与 AI for Healthcare；医学影像分析、数据与标注高效学习、泛化与联邦学习。',
     )
     sharing = '\n' + sharing_metadata(language, canonical, description) if page == 'home' else ''
-    asset_ver = '20261202'
+    asset_ver = '20261202b'
     return f'''<!doctype html>
 <html lang="{language}">
 <head>
@@ -369,9 +323,8 @@ def row(paper,zh,selected=None):
     award=paper.get(L('award','awardZh'))
     award_tag=f'<span class="status">{e(award)}</span>' if award else ''
     selection = '' if selected is None else (' data-representative' if selected else ' hidden')
-    themes = ' '.join(paper_themes[paper['id']])
     cite_btn = f'<button type="button" class="pub-link pub-cite" data-cite="{paper["id"]}" hidden>BibTeX</button>'
-    return f'''<article class="pub-row{" with-figure" if f else ""}" id="{paper['id']}" data-year="{paper['year']}" data-status="{status}" data-themes="{themes}"{source_title}{selection}>
+    return f'''<article class="pub-row{" with-figure" if f else ""}" id="{paper['id']}" data-year="{paper['year']}" data-status="{status}"{source_title}{selection}>
 {figure}<div class="pub-text">
 <p class="pub-keywords">{e(keywords)}</p>
 <h3>{a(paper['url'],title)}</h3>
@@ -441,10 +394,6 @@ def home(language):
     L=lambda x,y:y if zh else x
     _, _, idx, cv_url = LANGUAGES[language]
     institution=catl_zh if zh else catl
-    theme_buttons = ''.join(
-        f'<button type="button" data-theme-mode="{key}" aria-pressed="{"true" if key == "all" else "false"}">{L(en_lbl, zh_lbl)}</button>'
-        for key, en_lbl, zh_lbl in THEME_SPECS
-    )
     return header(language)+f'''<main id="main">
 {homepage.intro(zh,p,cv_url)}
 {homepage.biography(zh,thesis,p,stats(zh))}
@@ -459,7 +408,6 @@ def home(language):
 </div>
 {a(idx+'#filters',L('Search publications','检索论文'),'publication-search')}
 </div></div>
-<div class="publication-themes" data-publication-themes role="group" aria-label="{L('Research theme filter','研究主题筛选')}" hidden>{theme_buttons}</div>
 {rows(papers,zh,representatives)}</section>
 {homepage.peer_review(zh,review_venues,venue_metric,venue_metrics)}
 </main>{homepage.wechat_dialog(zh,p)}{footer(zh)}'''
